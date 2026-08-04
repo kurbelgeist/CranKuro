@@ -1,0 +1,8 @@
+name=CranKuro
+author=Kai Kunze
+description=A crossword with sums. The combination book is on the crank.
+bundleID=de.kaikunze.crankuro
+version=1.0.0
+buildNumber=1
+imagePath=images
+launchImage=images/launchImage

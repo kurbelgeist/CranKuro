@@ -1,0 +1,5 @@
+CranKuro.pdx/
+export/
+tools/kakuro-export
+__pycache__/
+.DS_Store
