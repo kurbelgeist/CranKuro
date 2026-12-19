@@ -27,6 +27,14 @@ local pd <const> = playdate
 
 local game = CranKuro()
 
+function pd.gameWillPause()
+    game:gameWillPause()
+end
+
+function pd.gameWillResume()
+    game:gameWillResume()
+end
+
 function pd.update()
     game:update()
     pd.timer.updateTimers()

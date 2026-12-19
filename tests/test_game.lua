@@ -23,14 +23,17 @@ local fakeFont = { getHeight = function() return 10 end,
                    getTextWidth = function() return 10 end }
 
 local pressed = {} -- test hook: pressed[button] = true simulates one press
+local crank_pos = 0 -- test hook: absolute crank angle
+local now_ms = 0 -- test hook: wall clock
+local menu_items = {} -- test hook: system-menu callbacks by title
 
 playdate = {
-    getCrankPosition = function() return 0 end,
+    getCrankPosition = function() return crank_pos end,
     buttonJustPressed = function(b) return pressed[b] == true end,
     buttonIsPressed = function() return false end,
-    getCurrentTimeMilliseconds = function() return 0 end,
+    getCurrentTimeMilliseconds = function() return now_ms end,
     getSystemMenu = function()
-        return { addMenuItem = function() end }
+        return { addMenuItem = function(_, title, fn) menu_items[title] = fn end }
     end,
     datastore = {
         read = function(key) return datastore_data[key] end,
@@ -301,6 +304,82 @@ game:update()
 pressed[playdate.kButtonA] = nil
 check(game.state == 5 and game.mode == "drill" and game.puzzle.id ~= prevId,
     "A on the drill plate chains to the next variant")
+
+-- ------------------------------------------- 8. v1.1 regression fixes
+
+-- (a) System-menu "restart" after a finished lesson replays it, no crash.
+game:startPuzzle(Lessons.boardFor(Lessons[1]), "tutorial", Lessons[1])
+guard = 0
+while game.tutorial and guard < 50 do
+    guard = guard + 1
+    local step = game.tutorial:step()
+    if step.say or step.hi or step.done then
+        game.tutorial:advance()
+        game:_syncTutorial()
+    elseif step.entry then
+        crankTo(game, step.digit)
+    elseif step.free then
+        for _, idx in ipairs(game.puzzle.white) do
+            if not game.board.entries[idx] then
+                game.cursor = idx
+                crankTo(game, game.puzzle.solution[idx])
+            end
+        end
+    end
+end
+check(game.state == 6 and game.lesson == nil, "lesson finished, plate up")
+local ok, err8 = pcall(menu_items["restart"])
+check(ok, "restart after a finished lesson does not crash: " .. tostring(err8))
+check(game.state == 5 and game.tutorial and game.tutorial.lesson == Lessons[1],
+    "restart after a finished lesson replays it")
+
+-- (b) Moving the cursor drops partial crank travel (book closed).
+crank_pos = 0
+game:startPuzzle(Puzzles.freeplay[1], "free")
+crank_pos = 100 -- 100 of the 120 degrees a digit needs
+game:update()
+local first = game.cursor
+game:_move(0, 1)
+check(game.cursor ~= first, "cursor moved right")
+crank_pos = 140 -- 40 more: would complete a digit with stale residue
+game:update()
+check(game.board.entries[game.cursor] == nil,
+    "crank residue from the old cell does not type in the new one")
+
+-- (c) Crank turned during a tutorial message step is discarded.
+crank_pos = 0
+game:startPuzzle(Lessons.boardFor(Lessons[1]), "tutorial", Lessons[1])
+check(game.tutorial:isMessage(), "lesson opens on a message step")
+crank_pos = 0
+for i = 1, 10 do
+    crank_pos = (crank_pos + 15) % 360 -- 150 degrees turned while reading
+    game:update()
+end
+while game.tutorial:isMessage() do
+    game.tutorial:advance()
+    game:_syncTutorial()
+end
+check(game.tutorial:step().entry ~= nil, "reached the first entry step")
+local entryCell = game.cursor
+game:update()
+check(game.board.entries[entryCell] == nil,
+    "crank turned during message steps does not type on entry")
+
+-- (d) Time spent in the system menu is not counted.
+now_ms = 1000
+crank_pos = 0
+game:startPuzzle(Puzzles.freeplay[1], "free")
+now_ms = 3000
+game:update()
+check(game.elapsed_ms == 2000, "timer runs while playing")
+game:gameWillPause()
+now_ms = 63000 -- a minute in the system menu
+crank_pos = 200 -- and the crank turned there
+game:gameWillResume()
+now_ms = 63500
+game:update()
+check(game.elapsed_ms == 2500, "menu time not counted, got " .. game.elapsed_ms)
+check(game.board.entries[game.cursor] == nil, "menu cranking does not type")
 
 if failures > 0 then
     io.stderr:write(failures .. " failure(s)\n")

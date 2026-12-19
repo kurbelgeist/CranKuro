@@ -38,10 +38,42 @@ function CranKuro:init()
         self:showMenu()
     end)
     menu:addMenuItem("restart", function()
-        if self.state == STATE_PLAYING or self.state == STATE_SOLVED then
-            self:startPuzzle(self.puzzle_def, self.mode, self.lesson)
-        end
+        self:restart()
     end)
+end
+
+-- System-menu restart. A finished lesson has cleared self.lesson, so replay
+-- the one on the completion plate; with no lesson at all, go to the menu.
+function CranKuro:restart()
+    if self.state ~= STATE_PLAYING and self.state ~= STATE_SOLVED then
+        return
+    end
+    if self.mode == "tutorial" then
+        local lesson = self.lesson or self.completed_lesson
+        if not lesson then
+            self:showMenu()
+            return
+        end
+        self:startPuzzle(self.puzzle_def, "tutorial", lesson)
+        return
+    end
+    self:startPuzzle(self.puzzle_def, self.mode, self.lesson)
+end
+
+-- System menu opened: bank the time played so far.
+function CranKuro:gameWillPause()
+    if self.state == STATE_PLAYING and self.last_ms then
+        local now = pd.getCurrentTimeMilliseconds()
+        self.elapsed_ms = self.elapsed_ms + (now - self.last_ms)
+        self.last_ms = now
+    end
+end
+
+-- System menu closed: menu time does not count, and crank turned inside the
+-- menu must not type a digit.
+function CranKuro:gameWillResume()
+    self.last_ms = pd.getCurrentTimeMilliseconds()
+    self.input:clear_crank()
 end
 
 -- ------------------------------------------------------------- navigation
@@ -230,8 +262,10 @@ function CranKuro:_move(dr, dc)
         self:_closeBook()
     end
     local idx = self:_seek(dr, dc)
-    if idx then
+    if idx and idx ~= self.cursor then
         self.cursor = idx
+        -- Partial crank travel belongs to the old cell (CranKpipe lesson).
+        self.input:clear_crank()
         self.dirty = true
     end
 end
@@ -477,6 +511,10 @@ function CranKuro:_updatePlaying()
         if steps ~= 0 then
             self:_cycleDigit(steps)
         end
+    else
+        -- Read-only step (tutorial message): keep the crank reference fresh
+        -- so turning it while reading does not type on the next entry step.
+        self.input:clear_crank()
     end
     if self.state ~= STATE_PLAYING then
         return
