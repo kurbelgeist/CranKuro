@@ -381,6 +381,26 @@ game:update()
 check(game.elapsed_ms == 2500, "menu time not counted, got " .. game.elapsed_ms)
 check(game.board.entries[game.cursor] == nil, "menu cranking does not type")
 
+-- (e) A hint that enters the last digit solves the puzzle.
+crank_pos = 0
+game:startPuzzle(Puzzles.freeplay[1], "free")
+for _, idx in ipairs(game.puzzle.white) do
+    game.board.entries[idx] = game.puzzle.solution[idx]
+end
+game.board.entries[game.puzzle.white[3]] = nil
+for _ = 1, 80 do
+    if game.state == 5 then game:requestHint() end
+end
+check(game.state == 6, "a hint placing the last digit solves the puzzle")
+
+-- (f) Wrong notes are reported, never turned into a wrong digit.
+game:startPuzzle(Puzzles.freeplay[1], "free")
+local bad = game.puzzle.white[1]
+game.board.notes[bad] = 0x3FE & ~(1 << game.puzzle.solution[bad])
+local warned = game.hints:request(game.puzzle, game.board)
+check(warned and warned.highlights and warned.highlights[1] == bad and not warned.applied,
+    "a hint points at notes that miss the right digit")
+
 if failures > 0 then
     io.stderr:write(failures .. " failure(s)\n")
     os.exit(1)

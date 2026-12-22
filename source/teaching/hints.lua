@@ -32,6 +32,13 @@ function Hints:request(puzzle, board)
             return { text = "Something on the board is wrong: the highlighted cell can't satisfy both of its clues. Clear it with A.",
                      highlights = { idx } }
         end
+        -- The solver trusts the notes, so notes without the right digit would
+        -- lead it to place a wrong one.
+        local n = board.notes[idx]
+        if not d and n and n ~= 0 and n & (1 << puzzle.solution[idx]) == 0 then
+            return { text = "The notes in the highlighted cell are wrong: the digit that belongs there is missing. Clear them with A.",
+                     highlights = { idx } }
+        end
     end
 
     if self.level == 0 or not self.step then

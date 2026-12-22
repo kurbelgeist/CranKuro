@@ -34,6 +34,7 @@ end
 function pd.gameWillResume()
     game:gameWillResume()
 end
+pd.deviceDidUnlock = pd.gameWillResume   -- unlocking does not go through resume
 
 function pd.update()
     game:update()

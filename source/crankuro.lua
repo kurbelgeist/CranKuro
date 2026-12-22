@@ -443,6 +443,11 @@ function CranKuro:requestHint()
         if result.applied then
             Feel.place()
             self:_recomputeSatisfied(true)
+            -- the hint may have placed the last digit
+            if Board.isSolved(self.board) then
+                self:_solved()
+                return
+            end
         elseif result.text:find("wrong") then
             Feel.error()
         end
