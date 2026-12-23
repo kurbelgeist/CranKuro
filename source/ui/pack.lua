@@ -21,6 +21,7 @@ function PackView:init(pack, best_times)
     self.bold = gfx.getSystemFont(gfx.font.kVariantBold)
     self.pack = pack
     self.best_times = best_times
+    self.kept = best_times:keptBoards()
     self.selected = 1
 end
 
@@ -100,7 +101,8 @@ function PackView:draw()
     local best = self.best_times:get(def.id)
     local no = self.pack.first_no + self.selected - 1
     gfx.drawText(string.format("No. %d   %s", no,
-        best and ("BEST " .. BestTimes.format(best)) or "UNSOLVED"), 10, 222)
+        self.kept[def.id] and "IN PROGRESS"
+            or best and ("BEST " .. BestTimes.format(best)) or "UNSOLVED"), 10, 222)
     local pages = (self:count() - 1) // PER_PAGE + 1
     if pages > 1 then
         gfx.drawTextAligned(string.format("PAGE %d / %d", page + 1, pages),

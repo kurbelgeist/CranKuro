@@ -39,6 +39,11 @@ function BestTimes:keepBoard(id, board, ms)
     pd.datastore.write(all, BOARDS_KEY)
 end
 
+-- The unfinished boards, for the picker: { [id] = anything }
+function BestTimes:keptBoards()
+    return pd.datastore.read(BOARDS_KEY) or {}
+end
+
 function BestTimes:dropBoard(id)
     local all = pd.datastore.read(BOARDS_KEY)
     if all and all[id] then
