@@ -57,6 +57,9 @@ function CranKuro:restart()
         self:startPuzzle(self.puzzle_def, "tutorial", lesson)
         return
     end
+    if self.mode == "free" then
+        self.best_times:dropBoard(self.puzzle.id)
+    end
     self:startPuzzle(self.puzzle_def, self.mode, self.lesson)
 end
 
@@ -87,11 +90,21 @@ function CranKuro:_showList(state, view)
     self.dirty = true
 end
 
+-- Leaving a puzzle from the list keeps what is on the board.
+function CranKuro:keepBoard()
+    if self.state == STATE_PLAYING and self.mode == "free" then
+        self:gameWillPause()
+        self.best_times:keepBoard(self.puzzle.id, self.board, self.elapsed_ms)
+    end
+end
+
 function CranKuro:showMenu()
+    self:keepBoard()
     self:_showList(STATE_MENU, Menus.main(self.mastery, self.best_times))
 end
 
 function CranKuro:startPuzzle(def, mode, lesson)
+    self.notes_cell = nil
     self.puzzle_def = def
     self.completed_lesson = nil
     self.wipe = nil
@@ -102,7 +115,8 @@ function CranKuro:startPuzzle(def, mode, lesson)
         (mode == "tutorial") and Constants.MESSAGE_H or 0)
     self.cursor = self.puzzle.white[1]
     self.book = { open = false }
-    self.elapsed_ms = 0
+    self.elapsed_ms = (self.mode == "free"
+        and self.best_times:loadBoard(self.puzzle.id, self.board, self.puzzle.isWhite)) or 0
     self.last_ms = pd.getCurrentTimeMilliseconds()
     self.input:reset()
     self.hints:reset()
@@ -258,6 +272,7 @@ function CranKuro:_seek(dr, dc)
 end
 
 function CranKuro:_move(dr, dc)
+    self.notes_cell = nil
     if self.book.open then
         self:_closeBook()
     end
@@ -279,6 +294,7 @@ function CranKuro:_activeRun()
 end
 
 function CranKuro:_openBook(orientation)
+    self.notes_cell = nil
     self.book.open = true
     self.book.orientation = orientation
     local run = self:_activeRun()
@@ -344,6 +360,13 @@ function CranKuro:_boardChanged()
 end
 
 function CranKuro:_cycleDigit(steps)
+    if self.notes_cell ~= self.cursor then
+        self.notes_cell, self.notes_base = self.cursor, {}
+        for k, v in pairs(self.board.notes) do self.notes_base[k] = v end
+    end
+    for k, v in pairs(self.notes_base) do
+        if not self.board.entries[k] then self.board.notes[k] = v end
+    end
     local entry = ((self.board.entries[self.cursor] or 0) + steps) % 10
     if entry < 0 then
         entry = entry + 10
@@ -386,6 +409,7 @@ function CranKuro:_cycleDigit(steps)
 end
 
 function CranKuro:_clearCell()
+    self.notes_cell = nil
     if self.board.entries[self.cursor] or self.board.notes[self.cursor] then
         self.board.entries[self.cursor] = nil
         self.board.notes[self.cursor] = nil
@@ -397,6 +421,7 @@ function CranKuro:_solved()
     self.solve_ms = self.elapsed_ms
     if self.mode == "free" then
         self.new_best = self.best_times:update(self.puzzle.id, self.solve_ms)
+        self.best_times:dropBoard(self.puzzle.id)
     else
         self.new_best = false
     end
@@ -433,6 +458,7 @@ function CranKuro:_syncTutorial()
 end
 
 function CranKuro:requestHint()
+    self.notes_cell = nil
     if self.state ~= STATE_PLAYING or self.tutorial then
         return
     end
@@ -531,7 +557,9 @@ function CranKuro:_updatePlaying()
             self.book.open and self.book.run or nil, self.highlights,
             self.satisfied)
         self.panel:draw(self)
-        self.message:draw()
+        local h = not self.tutorial and self.highlights and self.highlights[1]
+        local _, hy, hs = self.board_view:cellRect(h or 1)
+        self.message:draw(h and hy + hs > 240 - Constants.MESSAGE_H)
         self.dirty = false
     end
 end

@@ -401,6 +401,29 @@ local warned = game.hints:request(game.puzzle, game.board)
 check(warned and warned.highlights and warned.highlights[1] == bad and not warned.applied,
     "a hint points at notes that miss the right digit")
 
+-- (g) An unfinished board waits: digits, notes and time come back.
+game:startPuzzle(Puzzles.freeplay[2], "free")
+local one, two = game.puzzle.white[1], game.puzzle.white[2]
+game.board.entries[one] = 7
+game.board.notes[two] = 0x24
+game.elapsed_ms = 90000
+game:showMenu()
+game:startPuzzle(Puzzles.freeplay[1], "free")
+check(game.board.entries[game.puzzle.white[1]] ~= 7 or game.elapsed_ms == 0, "another puzzle starts clean")
+game:startPuzzle(Puzzles.freeplay[2], "free")
+check(game.board.entries[one] == 7 and game.board.notes[two] == 0x24, "the board comes back")
+check(game.elapsed_ms >= 90000 and game.elapsed_ms < 95000, "and its time, got " .. game.elapsed_ms)
+for _, idx in ipairs(game.puzzle.white) do
+    game.board.entries[idx] = game.puzzle.solution[idx]
+end
+game.board.entries[one] = nil
+for _ = 1, 80 do
+    if game.state == 5 then game:requestHint() end
+end
+check(game.state == 6, "it can be finished")
+game:startPuzzle(Puzzles.freeplay[2], "free")
+check(next(game.board.entries) == nil and game.elapsed_ms == 0, "a solved puzzle starts clean")
+
 if failures > 0 then
     io.stderr:write(failures .. " failure(s)\n")
     os.exit(1)

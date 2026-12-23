@@ -36,6 +36,11 @@ function pd.gameWillResume()
 end
 pd.deviceDidUnlock = pd.gameWillResume   -- unlocking does not go through resume
 
+function pd.gameWillTerminate()
+    game:keepBoard()
+end
+pd.deviceWillSleep = pd.gameWillTerminate
+
 function pd.update()
     game:update()
     pd.timer.updateTimers()
