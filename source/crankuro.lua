@@ -464,11 +464,15 @@ function CranKuro:requestHint()
     end
     local result = self.hints:request(self.puzzle, self.board)
     if result then
+        if result.applied then
+            Feel.place()
+            -- Before the message and highlights are set, as it clears both:
+            -- this also refreshes an open combination book.
+            self:_boardChanged()
+        end
         self.message:show(result.text, "B: dismiss")
         self.highlights = result.highlights
         if result.applied then
-            Feel.place()
-            self:_recomputeSatisfied(true)
             -- the hint may have placed the last digit
             if Board.isSolved(self.board) then
                 self:_solved()

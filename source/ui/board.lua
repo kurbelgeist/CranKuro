@@ -77,7 +77,9 @@ function BoardView:draw(state, cursor, activeRun, highlights, satisfied)
                         if notes & (1 << d) ~= 0 then
                             local nx = x + 2 + ((d - 1) % 3) * third
                             local ny = y + 1 + ((d - 1) // 3) * third
-                            gfx.drawText(tostring(d), nx + (third - 4) // 2, ny)
+                            -- Mini Sans digits are 6 px wide; centring them as
+                            -- 4 px put the right column on the cell border.
+                            gfx.drawText(tostring(d), nx + (third - 6) // 2, ny)
                         end
                     end
                 end

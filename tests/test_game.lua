@@ -424,6 +424,43 @@ check(game.state == 6, "it can be finished")
 game:startPuzzle(Puzzles.freeplay[2], "free")
 check(next(game.board.entries) == nil and game.elapsed_ms == 0, "a solved puzzle starts clean")
 
+-- (h) A hint applied from the system menu refreshes an open combination book.
+game:startPuzzle(Puzzles.freeplay[1], "free")
+do
+    -- a cell whose digit narrows its across run's list of combinations
+    local cell, run, all, want
+    for _, idx in ipairs(game.puzzle.white) do
+        local r = game.puzzle.runIndex[idx].across
+        local a = Combinations.combinationsFiltered(r.sum, #r.cells, 0)
+        local w = Combinations.combinationsFiltered(r.sum, #r.cells, 1 << game.puzzle.solution[idx])
+        if #w < #a then
+            cell, run, all, want = idx, r, a, w
+            break
+        end
+    end
+    check(cell ~= nil, "a run with a narrowing digit exists")
+    if cell then
+        game.cursor = cell
+        game:_openBook("a")
+        check(game.book.run == run and #game.book.combos == #all, "the book opens on the whole list")
+        game.book.page = #all
+        -- the ladder's last rung, as Hints:request applies it
+        game.hints.request = function(_, puzzle, board)
+            board.entries[cell] = puzzle.solution[cell]
+            board.notes[cell] = nil
+            return { text = "Placed.", highlights = { cell }, applied = true }
+        end
+        game:requestHint()
+        game.hints.request = nil
+        check(game.board.entries[cell] == game.puzzle.solution[cell], "the hint placed the digit")
+        check(game.book.open and #game.book.combos == #want,
+            "the open book is refreshed by the hint, got " .. #game.book.combos .. " want " .. #want)
+        check(game.book.page <= math.max(1, #want), "and its page stays in range")
+        check(game.message.text == "Placed." and game.highlights and game.highlights[1] == cell,
+            "the hint's message and highlights are still shown")
+    end
+end
+
 if failures > 0 then
     io.stderr:write(failures .. " failure(s)\n")
     os.exit(1)
